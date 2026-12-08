@@ -5,35 +5,52 @@ edition = "2021"
 description = "Custom companion app for OnePlus Nord Buds 3R"
 
 [dependencies]
-# BLE on Windows (uses WinRT under the hood)
+# BLE on Windows (WinRT) and other platforms.
 btleplug = "0.11"
 
-# Async runtime
-tokio = { version = "1", features = ["full"] }
+# Async runtime. `signal` is the Ctrl-C path; `sync` is the session channels.
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "sync", "signal"] }
 
-# UUID parsing for GATT
-uuid = { version = "1", features = ["v4"] }
+# GATT UUIDs. The `uuid!` macro does not need the v4 feature.
+uuid = "1"
 
-# Error handling
 anyhow = "1"
 thiserror = "1"
-
-# Logging
 log = "0.4"
 env_logger = "0.10"
 
-# Config persistence (EQ presets etc.)
+# Last-used device address.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-# CLI for the dev/debug binary
 clap = { version = "4", features = ["derive"] }
+
+# Notification streams from btleplug.
+futures = "0.3"
+async-trait = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+# Classic Bluetooth RFCOMM. The earbuds expose service 079A in SDP.
+windows = { version = "0.61", features = [
+    "Devices_Bluetooth",
+    "Devices_Bluetooth_Rfcomm",
+    "Devices_Enumeration",
+    "Foundation",
+    "Networking",
+    "Networking_Sockets",
+    "Storage_Streams",
+] }
+
+[lints.rust]
+unused = "warn"
+
+[lints.clippy]
+all = "warn"
 
 [[bin]]
 name = "nord-companion"
 path = "src/main.rs"
 
-# Separate tool to dump GATT table (run this first to discover UUIDs)
 [[bin]]
 name = "gatt-dump"
 path = "src/bin/gatt_dump.rs"
