@@ -1,74 +1,84 @@
 # nord-companion
 
-Custom Windows companion app for OnePlus Nord Buds 3R — written in Rust.
+Windows command-line companion for the OnePlus Nord Buds 3R.
 
-## Features
-- Battery level (left, right, case)
-- ANC mode toggle (off / anc / transparency)
-- EQ presets (flat / bass / treble / vocal)
+The buds have no ANC toggle. Call noise reduction stays in the earbuds. This tool reads battery level, switches the Sound Master EQ (Balanced, Serenade, Bass), and turns game mode on or off.
+
+Control uses the HeyMelody OPOv1 protocol on Bluetooth service `079A`. The app opens the classic Bluetooth RFCOMM channel from the paired device's SDP record, and falls back to BLE if that channel is not there. Audio keeps using the normal Bluetooth connection.
+
+Only one control link can be open. Close HeyMelody before connecting.
 
 ## Prerequisites
 
-- Windows 10 or 11 (Bluetooth LE support required)
-- Rust toolchain: https://rustup.rs
-- OnePlus Nord Buds 3R paired in Windows Settings → Bluetooth
+- Windows 10 or 11
+- Rust: https://rustup.rs
+- Nord Buds 3R paired in Windows Settings → Bluetooth, out of the case, and in range
 
-## Quick start
+## Commands
 
 ```powershell
-# Step 1: discover GATT UUIDs (run once, earbuds must be in range)
-cargo run --bin gatt-dump
-
-# Step 2: update src/protocol.rs with the UUIDs from the dump output
-
-# Step 3: run features
+cargo run -- status
 cargo run -- battery
-cargo run -- anc anc
-cargo run -- eq bass
 cargo run -- monitor
+cargo run -- eq get
+cargo run -- eq balanced
+cargo run -- eq serenade
+cargo run -- eq bass
+cargo run -- game get
+cargo run -- game on
+cargo run -- game off
 ```
 
-## Protocol reverse-engineering
+`monitor` prints battery updates until Ctrl-C. If the buds stay quiet it asks again every few seconds.
 
-OnePlus earbuds use a proprietary protocol (HeyMelody) over BLE.
-The byte sequences in `src/protocol.rs → cmds` are **placeholders**.
+Connection flags:
 
-To get the real bytes:
+```powershell
+cargo run -- --transport ble battery
+cargo run -- --address AA:BB:CC:DD:EE:FF status
+```
 
-### Method A — nRF Connect (recommended)
-1. Install **nRF Connect for Mobile** on Android.
-2. Connect to the buds. You'll see the GATT services.
-3. Install the **HeyMelody** app. While it's running, switch back to nRF Connect.
-4. Observe the Write and Notify characteristic values as you change ANC/EQ in HeyMelody.
-5. Copy those hex bytes into `src/protocol.rs`.
+`--transport` is `auto` (RFCOMM, then BLE), `rfcomm`, or `ble`. A successful connection is remembered under `%APPDATA%\nord-companion\device.json`.
 
-### Method B — APK decompilation
-1. Pull `com.nearme.heymelody` APK from your phone.
-2. Decompile with `jadx`: https://github.com/skylot/jadx
-3. Search for `0xAB` or the service UUID — the command constants are usually in a class like `BluetoothCommand` or `ProtocolHelper`.
+`RUST_LOG=debug` prints every frame as hex. `raw` sends one hex payload after the handshake:
 
-### Method C — Windows Bluetooth ETW trace
-1. Run `logman start bthtrace -p {8a1f9517-3a8c-4a9e-a018-4f17a200f277} 0xffffffffffffffff 0xff -ets`
-2. Use the HeyMelody PC app (if available) or an Android emulator while earbuds are paired.
-3. Stop with `logman stop bthtrace -ets` and analyse with **Windows Performance Analyzer**.
+```powershell
+$env:RUST_LOG = "debug"
+cargo run -- raw "AA 07 00 00 06 01 01 00 00"
+```
 
-## Project layout
+## GATT / SDP dump
+
+```powershell
+cargo run --bin gatt-dump
+cargo run --bin gatt-dump -- --all
+```
+
+The dump lists paired RFCOMM `079A` services and BLE characteristics. `--all` includes nearby devices that are not name or service matches. Empty advertisements are still shown when they carry service `079A`.
+
+## What the buds accept
+
+Frames start with `0xAA`. Battery is command `0x0106` (the reply is `0x8106`) and the payload is pairs of component id and level: 1 left, 2 right, 3 case. Bit 7 of a level means that part is charging.
+
+EQ preset ids start as Balanced `1`, Bass `2`, Serenade `3`, from public Nord Buds 3 Pro captures. The app queries `0x010F` and, if that is silent, `0x0105`, then writes the matching set command and reads the preset back. If a set does not match, the command says so. Game mode is feature id `6` and is written only after a feature read.
+
+Those EQ ids are the part most likely to need a one-line correction after the first run on a 3R.
+
+## Check on hardware
+
+1. `status` shows left, right, and case battery.
+2. `eq bass` then `eq get` report the same preset.
+3. `game on` then `game get` agree.
+4. Ctrl-C during `monitor` disconnects instead of leaving the process hung.
+
+## Layout
 
 ```
 src/
-├── main.rs          # CLI entry point
-├── ble.rs           # BLE scan + connect (btleplug / WinRT)
-├── protocol.rs      # GATT UUIDs, raw command bytes, packet parser
-└── features/
-    ├── battery.rs   # Read battery levels
-    ├── anc.rs       # Set ANC mode
-    └── eq.rs        # Apply EQ preset or custom bands
-src/bin/
-└── gatt_dump.rs     # Run first to discover characteristic UUIDs
+├── main.rs              CLI
+├── discover.rs          RFCOMM, then BLE
+├── session.rs           handshake, reply matching, disconnect
+├── protocol/            OPOv1 codec, battery, EQ, game mode
+└── transport/           RFCOMM (Windows) and BLE
+src/bin/gatt_dump.rs     service and characteristic listing
 ```
-
-## Next steps (optional)
-- Add a system-tray icon using `tray-icon` crate
-- Add a settings GUI using `egui` crate
-- Auto-reconnect on disconnect
-- Windows startup via Task Scheduler or registry
