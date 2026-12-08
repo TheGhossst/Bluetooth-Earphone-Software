@@ -3,6 +3,7 @@ name = "nord-companion"
 version = "0.1.0"
 edition = "2021"
 description = "Custom companion app for OnePlus Nord Buds 3R"
+default-run = "nord-companion-gui"
 
 [dependencies]
 # BLE on Windows (WinRT) and other platforms.
@@ -28,6 +29,12 @@ clap = { version = "4", features = ["derive"] }
 # Notification streams from btleplug.
 futures = "0.3"
 async-trait = "0.1"
+# OpenGL backend. The default wgpu backend pulls a second `windows` crate and
+# fails to compile next to btleplug.
+eframe = { version = "0.38.0", optional = true, default-features = false, features = [
+    "default_fonts",
+    "glow",
+] }
 
 [target.'cfg(windows)'.dependencies]
 # Classic Bluetooth RFCOMM. The earbuds expose service 079A in SDP.
@@ -52,5 +59,14 @@ name = "nord-companion"
 path = "src/main.rs"
 
 [[bin]]
+name = "nord-companion-gui"
+path = "src/bin/gui.rs"
+required-features = ["gui"]
+
+[[bin]]
 name = "gatt-dump"
 path = "src/bin/gatt_dump.rs"
+
+[features]
+default = ["gui"]
+gui = ["dep:eframe"]

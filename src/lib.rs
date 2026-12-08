@@ -12,6 +12,9 @@ mod transport;
 
 pub mod discover;
 
+#[cfg(feature = "gui")]
+pub mod gui;
+
 pub use discover::{connect, dump, ConnectOptions, Connected, DumpReport, TransportChoice};
 pub use protocol::{
     battery_from_frame, format_product_id, parse_hex, to_hex, BatteryStatus, EqPreset, EqStatus,
