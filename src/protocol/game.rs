@@ -27,7 +27,9 @@ pub fn parse_game_mode(payload: &[u8]) -> Option<bool> {
 
 fn pair_value(bytes: &[u8]) -> Option<bool> {
     bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .find(|pair| pair[0] == GAME_FEATURE_ID)
         .map(|pair| pair[1] != 0)
 }

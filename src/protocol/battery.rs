@@ -57,7 +57,7 @@ pub fn parse_battery(payload: &[u8]) -> Result<BatteryStatus, CodecError> {
         right: None,
         case: None,
     };
-    for pair in payload.chunks_exact(2) {
+    for pair in payload.as_chunks::<2>().0 {
         let level = BatteryLevel {
             percent: (pair[1] & 0x7F).min(100),
             charging: pair[1] & 0x80 != 0,
