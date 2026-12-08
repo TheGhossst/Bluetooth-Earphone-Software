@@ -1,0 +1,3 @@
+# Windows Git checks text out as CRLF. rustfmt.toml asks for Unix newlines,
+# so a fresh checkout fails `cargo fmt --check` unless LF is forced here.
+* text=auto eol=lf
