@@ -14,6 +14,8 @@ use tokio::time::{timeout, Instant};
 const CMD_TIMEOUT: Duration = Duration::from_secs(3);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(2);
+/// The 3R does not answer product-id queries. Keep the wait short.
+const PRODUCT_TIMEOUT: Duration = Duration::from_millis(500);
 const REGISTER_WAIT: Duration = Duration::from_millis(1500);
 
 #[derive(Debug, Error)]
@@ -114,7 +116,7 @@ impl Session {
         if let Err(err) = session.roundtrip(CMD_HELLO, &[], HANDSHAKE_TIMEOUT).await {
             log::warn!("HELLO was not acknowledged: {err}");
         }
-        match session.roundtrip(CMD_PRODUCT, &[], HANDSHAKE_TIMEOUT).await {
+        match session.roundtrip(CMD_PRODUCT, &[], PRODUCT_TIMEOUT).await {
             Ok(frame) => session.product = Some(frame.payload),
             Err(err) => log::warn!("product id was not acknowledged: {err}"),
         }
